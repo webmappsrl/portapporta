@@ -81,6 +81,19 @@ class CalendarPolicy
     }
 
     /**
+     * Mai: il «Replicare» di Nova copia solo la riga del calendario, senza i CalendarItem. Al suo
+     * posto c'è l'Action «Duplica calendario», che copia anche ritiri e materiali (oc:9119).
+     *
+     * @param  \App\Models\User  $user
+     * @param  \App\Models\Calendar  $calendar
+     * @return bool
+     */
+    public function replicate(User $user, Calendar $calendar)
+    {
+        return false;
+    }
+
+    /**
      * Determine whether the user can restore the model.
      *
      * @param  \App\Models\User  $user

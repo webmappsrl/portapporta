@@ -43,6 +43,15 @@ class CalendarItemsCalendarFilter extends Filter
      */
     public function options(NovaRequest $request)
     {
-        return Calendar::where('company_id', auth()->user()->companyWhereAdmin->id)->get()->pluck('id', 'name')->toArray();
+        // Chiave con zona e id: con il solo nome i calendari omonimi finivano in un'unica voce (oc:9119).
+        return Calendar::with('zone')
+            ->where('company_id', auth()->user()->companyWhereAdmin->id)
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->mapWithKeys(fn (Calendar $calendar) => [
+                "{$calendar->name} — {$calendar->zone?->label} (#{$calendar->id})" => $calendar->id,
+            ])
+            ->toArray();
     }
 }

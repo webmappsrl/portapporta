@@ -2,6 +2,7 @@
 
 namespace App\Nova;
 
+use App\Nova\Actions\CalendarDuplicateAction;
 use Illuminate\Http\Request;
 use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Date;
@@ -130,6 +131,13 @@ class Calendar extends Resource
      */
     public function actions(NovaRequest $request)
     {
-        return [];
+        return [
+            (new CalendarDuplicateAction($this->resource))
+                ->sole()
+                ->canSee(fn ($request) => $request->user()?->hasRole('company_admin') ?? false)
+                // Con la policy: l'Action e i suoi valori precompilati non compaiono sui calendari
+                // di altre company, e Nova la esegue solo sui calendari che l'utente può modificare.
+                ->canRun(fn ($request, $calendar) => $request->user()?->can('update', $calendar) ?? false),
+        ];
     }
 }
