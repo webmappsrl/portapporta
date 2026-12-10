@@ -5,6 +5,7 @@ namespace App\Nova\Actions;
 use App\Models\Calendar;
 use App\Models\UserType;
 use App\Models\Zone;
+use App\Nova\Calendar as CalendarResource;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -18,15 +19,22 @@ use Laravel\Nova\Http\Requests\NovaRequest;
 /**
  * Copia un calendario con tutti i suoi CalendarItem e i TrashType, cambiando nome, zona, tipo di
  * utenza e date (oc:9119). Si lancia su un calendario per volta, dalla detail view o dalla riga
- * dell'index.
- *
- * Chi può lanciarla lo decide la Resource Calendar con canRun sulla policy update: solo sui
- * calendari della company dell'utente.
+ * dell'index, e solo su un calendario che l'utente può vedere, cioè della sua company.
  */
 class CalendarDuplicateAction extends Action
 {
-    public function __construct(private ?Calendar $source = null)
+    /**
+     * @param  \App\Models\Calendar|null  $prefill  il calendario della riga o della detail view, da
+     *     cui si precompilano i campi del modal; quello da copiare arriva a handle()
+     */
+    public function __construct(private ?Calendar $prefill = null)
     {
+        $this->sole()
+            ->canSee(fn ($request) => $request->user()?->can('create', Calendar::class) ?? false)
+            // Con la policy view l'Action e i suoi valori precompilati non compaiono sui calendari
+            // di altre company, e Nova la esegue solo sui calendari dell'utente.
+            ->canRun(fn ($request, $calendar) => $request->user()?->can('view', $calendar)
+                && $request->user()->can('create', Calendar::class));
     }
 
     public function name()
@@ -34,6 +42,9 @@ class CalendarDuplicateAction extends Action
         return __('Duplicate calendar');
     }
 
+    /**
+     * Chiave fissa: quella di default di Nova deriva dal nome, che è tradotto.
+     */
     public function uriKey()
     {
         return 'calendar-duplicate-action';
@@ -54,13 +65,22 @@ class CalendarDuplicateAction extends Action
             'stop_date' => Carbon::parse($fields->stop_date)->toDateString(),
         ];
 
-        if ($this->isIdenticalTo($source, $attributes)) {
-            return Action::danger(__('The copy has the same zone, user type and dates as the original: change at least one of them.'));
+        $identical = $source->calendarsWithSameZoneUserTypeAndDates($attributes);
+        if ($identical->isNotEmpty()) {
+            return Action::danger(__('A calendar with the same zone, user type and dates already exists: :calendars. Change at least one of them.', [
+                'calendars' => $this->labels($identical),
+            ]));
         }
 
-        $copy = $source->duplicate($attributes + ['company_id' => $source->company_id]);
+        $copy = $source->duplicate($attributes);
 
-        $response = Action::visit('/resources/calendars/' . $copy->id);
+        $response = Action::visit('/resources/' . CalendarResource::uriKey() . '/' . $copy->id);
+
+        if (! $copy->calendarItems()->exists()) {
+            return $response->withDangerMessage(__('Calendar #:id created, but the original has no calendar items: the copy is empty.', [
+                'id' => $copy->id,
+            ]));
+        }
 
         // Anche con sovrapposizioni si va sulla copia, con l'avviso: restando sull'originale chi non
         // legge il messaggio rilancia l'Action e crea un altro duplicato (oc:9119).
@@ -68,7 +88,7 @@ class CalendarDuplicateAction extends Action
         if ($overlapping->isNotEmpty()) {
             $response->withDangerMessage(__('Calendar #:id created, but it overlaps with: :calendars', [
                 'id' => $copy->id,
-                'calendars' => $overlapping->map(fn (Calendar $calendar) => "{$calendar->name} (#{$calendar->id})")->implode(', '),
+                'calendars' => $this->labels($overlapping),
             ]));
         }
 
@@ -77,47 +97,47 @@ class CalendarDuplicateAction extends Action
 
     public function fields(NovaRequest $request)
     {
-        $zoneOptions = $this->companyOptions($request, 'zone', fn (int $companyId) => Zone::where('company_id', $companyId)->orderBy('label'));
-        $userTypeOptions = $this->companyOptions($request, 'user-type', fn (int $companyId) => UserType::where('company_id', $companyId)->orderBy('id'));
+        $zoneOptions = $this->optionsForUserCompany($request, 'zone', fn (int $companyId) => Zone::where('company_id', $companyId)->orderBy('label'));
+        $userTypeOptions = $this->optionsForUserCompany($request, 'user-type', fn (int $companyId) => UserType::where('company_id', $companyId)->orderBy('id'));
 
         return [
             Text::make(__('Name'), 'name')
                 ->rules('required', 'max:255')
-                ->default($this->source?->name),
+                ->default($this->prefill?->name),
             Select::make(__('zone'), 'zone_id')
                 ->options($zoneOptions)
                 ->rules('required', Rule::in($zoneOptions->keys()->all()))
-                ->default($this->source?->zone_id),
+                ->default($this->prefill?->zone_id),
             Select::make(__('userType'), 'user_type_id')
                 ->options($userTypeOptions)
                 ->rules('required', Rule::in($userTypeOptions->keys()->all()))
-                ->default($this->source?->user_type_id),
+                ->default($this->prefill?->user_type_id),
             Date::make(__('Start Date'), 'start_date')
                 ->rules('required', 'date')
-                ->default($this->source?->start_date?->toDateString()),
+                ->default($this->prefill?->start_date?->toDateString()),
             Date::make(__('Stop Date'), 'stop_date')
                 ->rules('required', 'date', 'after_or_equal:start_date')
-                ->default($this->source?->stop_date?->toDateString()),
+                ->default($this->prefill?->stop_date?->toDateString()),
         ];
     }
 
-    private function isIdenticalTo(Calendar $source, array $attributes): bool
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Calendar>  $calendars
+     */
+    private function labels(Collection $calendars): string
     {
-        return $source->zone_id === $attributes['zone_id']
-            && $source->user_type_id === $attributes['user_type_id']
-            && $source->start_date->toDateString() === $attributes['start_date']
-            && $source->stop_date->toDateString() === $attributes['stop_date'];
+        return $calendars->map(fn (Calendar $calendar) => $calendar->displayLabel())->implode(', ');
     }
 
     /**
-     * Opzioni label → id della company dell'utente, calcolate una volta per richiesta: sulla index
+     * Opzioni id → label della company dell'utente, calcolate una volta per richiesta: sulla index
      * i campi dell'Action si serializzano per ogni riga.
      *
      * @param  callable(int): \Illuminate\Database\Eloquent\Builder  $query
      */
-    private function companyOptions(NovaRequest $request, string $key, callable $query): Collection
+    private function optionsForUserCompany(NovaRequest $request, string $key, callable $query): Collection
     {
-        $cacheKey = 'calendar-duplicate-action.' . $key;
+        $cacheKey = $this->uriKey() . '.' . $key;
 
         if (! $request->attributes->has($cacheKey)) {
             $companyId = (int) $request->user()?->admin_company_id;

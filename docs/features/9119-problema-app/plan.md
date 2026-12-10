@@ -1,5 +1,5 @@
 > Ticket: oc:9119
-> Stato: seguito, con 3 divergenze annotate in notes.md
+> Stato: seguito, con 3 divergenze annotate in notes.md; Task 7 (guida) non fatto, a carico del dev
 
 # Duplica calendario — piano di implementazione
 
@@ -287,6 +287,8 @@ Verifica a mano di [R1](overview.md#r1), [R2](overview.md#r2), [R4](overview.md#
 ---
 
 ### Task 7: Guida per i gestori
+
+> ⚠️ Non fatto: [notes.md](notes.md#2026-12-10--guida-per-i-gestori-non-ancora-aggiornata)
 
 Realizza [R9](overview.md#r9). Si fa dopo il merge in produzione e **prima** della risposta al
 cliente.

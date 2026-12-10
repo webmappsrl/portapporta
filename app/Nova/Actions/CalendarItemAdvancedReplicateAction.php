@@ -42,13 +42,11 @@ class CalendarItemAdvancedReplicateAction extends Action
         }
         foreach($models as $item) {
             foreach($days as $day) {
-                $newItem=$item->replicate();
-                $newItem->day_of_week=$day;
-                $newItem->start_time=$fields['start_time'];
-                $newItem->stop_time=$fields['stop_time'];
-                $newItem->save();
-                $newItem->trashTypes()->sync($item->trashTypes->pluck('id'));
-
+                $item->replicateWithTrashTypes([
+                    'day_of_week' => $day,
+                    'start_time' => $fields['start_time'],
+                    'stop_time' => $fields['stop_time'],
+                ]);
             }
         }
         $count = count($days);

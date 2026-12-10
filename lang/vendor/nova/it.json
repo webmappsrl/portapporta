@@ -610,6 +610,7 @@
     "Ticket form introductory text help": "Prima schermata del form: descrive al cittadino il servizio e cosa verrà richiesto. Lasciare vuoto per ripristinare il testo di default.",
     "Ticket form confirmation message help": "Testo mostrato al cittadino al termine dell'invio della segnalazione. Lasciare vuoto per ripristinare il testo di default.",
     "Duplicate calendar": "Duplica calendario",
-    "The copy has the same zone, user type and dates as the original: change at least one of them.": "La copia ha la stessa zona, lo stesso tipo di utenza e le stesse date dell'originale: cambia almeno uno di questi valori.",
-    "Calendar #:id created, but it overlaps with: :calendars": "Calendario #:id creato, ma si sovrappone a: :calendars"
+    "A calendar with the same zone, user type and dates already exists: :calendars. Change at least one of them.": "Esiste già un calendario con la stessa zona, lo stesso tipo di utenza e le stesse date: :calendars. Cambia almeno uno di questi valori.",
+    "Calendar #:id created, but it overlaps with: :calendars": "Calendario #:id creato, ma si sovrappone a: :calendars",
+    "Calendar #:id created, but the original has no calendar items: the copy is empty.": "Calendario #:id creato, ma l'originale non ha voci del calendario: la copia è vuota."
 }

@@ -35,4 +35,16 @@ class CalendarItem extends Model
     {
         return $this->belongsToMany(TrashType::class);
     }
+
+    /**
+     * Copia del CalendarItem con gli attributi dati e gli stessi TrashType del pivot (oc:9119).
+     */
+    public function replicateWithTrashTypes(array $attributes): self
+    {
+        $copy = $this->replicate();
+        $copy->fill($attributes)->save();
+        $copy->trashTypes()->sync($this->trashTypes->pluck('id'));
+
+        return $copy;
+    }
 }

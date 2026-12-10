@@ -9,7 +9,7 @@ use App\Nova\Calendar as CalendarResource;
 use App\Nova\CalendarItem as CalendarItemResource;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Nova\Http\Requests\NovaRequest;
-use Spatie\Permission\Models\Role;
+use Tests\Feature\Calendar\CreatesCalendars;
 use Tests\Feature\V2\FeatureTestV2UtilsFunctions;
 use Tests\TestCase;
 
@@ -19,7 +19,7 @@ use Tests\TestCase;
  */
 class CalendarPolicyTest extends TestCase
 {
-    use DatabaseTransactions, FeatureTestV2UtilsFunctions;
+    use CreatesCalendars, DatabaseTransactions, FeatureTestV2UtilsFunctions;
 
     private $admin;
     private Calendar $calendar;
@@ -30,27 +30,12 @@ class CalendarPolicyTest extends TestCase
     {
         parent::setUp();
 
-        Role::findOrCreate('company_admin', 'web');
-
         $company = $this->createCompany();
         $zone = $this->createZone($company);
-        $this->calendar = Calendar::factory()->create([
-            'zone_id' => $zone->id,
-            'user_type_id' => UserType::factory()->create(['company_id' => $company->id])->id,
-            'company_id' => $company->id,
-            'start_date' => '2026-06-29',
-            'stop_date' => '2026-08-30',
-        ]);
-        $this->item = CalendarItem::factory()->create([
-            'calendar_id' => $this->calendar->id,
-            'day_of_week' => 1,
-            'frequency' => 'weekly',
-            'start_time' => '08:00',
-            'stop_time' => '12:00',
-        ]);
+        $this->calendar = $this->createCalendar($company, $zone, UserType::factory()->create(['company_id' => $company->id]));
+        $this->item = $this->createCalendarItems($this->calendar)->first();
 
-        $this->admin = $this->createUser($zone, $company, ['admin_company_id' => $company->id]);
-        $this->admin->assignRole('company_admin');
+        $this->admin = $this->createCompanyAdmin($zone, $company);
 
         $this->novaRequest = NovaRequest::create('/nova-api/calendars');
         $this->novaRequest->setUserResolver(fn () => $this->admin);

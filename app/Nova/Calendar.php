@@ -3,7 +3,6 @@
 namespace App\Nova;
 
 use App\Nova\Actions\CalendarDuplicateAction;
-use Illuminate\Http\Request;
 use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Date;
 use Laravel\Nova\Fields\HasMany;
@@ -84,8 +83,11 @@ class Calendar extends Resource
                 ->required(),
             BelongsTo::make(__('zone'), 'zone', Zone::class),
             BelongsTo::make(__('userType'), 'userType', userType::class),
-            Date::make(__('Start Date'), 'start_date'),
-            Date::make(__('Stop Date'), 'stop_date'),
+            Date::make(__('Start Date'), 'start_date')
+                ->rules('required', 'date'),
+            // Stessa regola del modal di «Duplica calendario», da cui si arriva qui (oc:9119).
+            Date::make(__('Stop Date'), 'stop_date')
+                ->rules('required', 'date', 'after_or_equal:start_date'),
             HasMany::make('Calendar Items', 'CalendarItems'),
         ];
     }
@@ -132,12 +134,7 @@ class Calendar extends Resource
     public function actions(NovaRequest $request)
     {
         return [
-            (new CalendarDuplicateAction($this->resource))
-                ->sole()
-                ->canSee(fn ($request) => $request->user()?->hasRole('company_admin') ?? false)
-                // Con la policy: l'Action e i suoi valori precompilati non compaiono sui calendari
-                // di altre company, e Nova la esegue solo sui calendari che l'utente può modificare.
-                ->canRun(fn ($request, $calendar) => $request->user()?->can('update', $calendar) ?? false),
+            new CalendarDuplicateAction($this->resource),
         ];
     }
 }

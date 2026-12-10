@@ -8,6 +8,7 @@ use App\Models\Zone;
 use App\Models\Address;
 use App\Models\UserType;
 use Illuminate\Testing\Fluent\AssertableJson;
+use Spatie\Permission\Models\Role;
 
 trait FeatureTestV2UtilsFunctions
 {
@@ -38,6 +39,18 @@ trait FeatureTestV2UtilsFunctions
         ];
         return User::factory()->create($attributesToCreateTheUserWith);
     }
+    /**
+     * Gestore di una company nel pannello Nova: ruolo company_admin e admin_company_id.
+     */
+    protected function createCompanyAdmin($zone, $company)
+    {
+        Role::findOrCreate('company_admin', 'web');
+        $admin = $this->createUser($zone, $company, ['admin_company_id' => $company->id]);
+        $admin->assignRole('company_admin');
+
+        return $admin;
+    }
+
     protected function createUserType(){
         return UserType::factory()->create();
     }

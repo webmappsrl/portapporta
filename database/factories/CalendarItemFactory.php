@@ -17,7 +17,10 @@ class CalendarItemFactory extends Factory
     public function definition()
     {
         return [
-            //
+            'day_of_week' => 1,
+            'frequency' => 'weekly',
+            'start_time' => '08:00',
+            'stop_time' => '12:00',
         ];
     }
 }

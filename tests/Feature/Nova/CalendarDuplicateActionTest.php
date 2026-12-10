@@ -3,12 +3,12 @@
 namespace Tests\Feature\Nova;
 
 use App\Models\Calendar;
-use App\Models\CalendarItem;
 use App\Models\TrashType;
 use App\Models\UserType;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
-use Spatie\Permission\Models\Role;
+use Tests\Feature\Calendar\CreatesCalendars;
 use Tests\Feature\V2\FeatureTestV2UtilsFunctions;
 use Tests\TestCase;
 
@@ -17,9 +17,10 @@ use Tests\TestCase;
  */
 class CalendarDuplicateActionTest extends TestCase
 {
-    use DatabaseTransactions, FeatureTestV2UtilsFunctions;
+    use CreatesCalendars, DatabaseTransactions, FeatureTestV2UtilsFunctions;
 
-    private const ACTION_URI = '/nova-api/calendars/action?action=calendar-duplicate-action';
+    private const URI_KEY = 'calendar-duplicate-action';
+    private const ACTION_URI = '/nova-api/calendars/action?action=' . self::URI_KEY;
 
     private $company;
     private $zone;
@@ -37,29 +38,23 @@ class CalendarDuplicateActionTest extends TestCase
     {
         parent::setUp();
 
-        Role::findOrCreate('company_admin', 'web');
-
         $this->company = $this->createCompany();
         $this->zone = $this->createZone($this->company);
         $this->targetZone = $this->createZone($this->company);
         $this->userType = UserType::factory()->create(['company_id' => $this->company->id]);
-        $this->source = $this->createCalendarWithItems($this->zone, $this->userType, $this->company, 2, '2026-06-29', '2026-08-30');
+        $this->source = $this->createCalendarWithItems($this->company, $this->zone, $this->userType, items: 2);
 
         $this->otherCompany = $this->createCompany();
         $this->otherZone = $this->createZone($this->otherCompany);
         $this->otherUserType = UserType::factory()->create(['company_id' => $this->otherCompany->id]);
-        $this->otherCalendar = $this->createCalendarWithItems($this->otherZone, $this->otherUserType, $this->otherCompany, 1, '2026-06-29', '2026-08-30');
+        $this->otherCalendar = $this->createCalendarWithItems($this->otherCompany, $this->otherZone, $this->otherUserType);
 
-        $this->admin = $this->createUser($this->zone, $this->company, ['admin_company_id' => $this->company->id]);
-        $this->admin->assignRole('company_admin');
+        $this->admin = $this->createCompanyAdmin($this->zone, $this->company);
     }
 
     public function test_action_is_listed_on_detail_and_on_table_row(): void
     {
-        $detail = $this->actingAs($this->admin)
-            ->getJson("/nova-api/calendars/actions?resourceId={$this->source->id}&display=detail")
-            ->assertOk();
-        $this->assertNotNull($this->findAction($detail->json('actions')));
+        $this->assertNotNull($this->findAction($this->detailActions($this->source)));
 
         $index = $this->actingAs($this->admin)->getJson('/nova-api/calendars')->assertOk();
         $row = collect($index->json('resources'))->firstWhere('id.value', $this->source->id);
@@ -69,16 +64,13 @@ class CalendarDuplicateActionTest extends TestCase
 
     public function test_modal_fields_are_prefilled_and_limited_to_the_company(): void
     {
-        $response = $this->actingAs($this->admin)
-            ->getJson("/nova-api/calendars/actions?resourceId={$this->source->id}&display=detail")
-            ->assertOk();
-        $fields = collect($this->findAction($response->json('actions'))['fields'])->keyBy('attribute');
+        $fields = collect($this->findAction($this->detailActions($this->source))['fields'])->keyBy('attribute');
 
         $this->assertSame($this->source->name, $fields['name']['value']);
         $this->assertEquals($this->zone->id, $fields['zone_id']['value']);
         $this->assertEquals($this->userType->id, $fields['user_type_id']['value']);
-        $this->assertSame('2026-06-29', $fields['start_date']['value']);
-        $this->assertSame('2026-08-30', $fields['stop_date']['value']);
+        $this->assertSame(self::SEASON_START, $fields['start_date']['value']);
+        $this->assertSame(self::SEASON_STOP, $fields['stop_date']['value']);
 
         $zoneIds = collect($fields['zone_id']['options'])->pluck('value')->all();
         $this->assertContains($this->targetZone->id, $zoneIds);
@@ -96,6 +88,7 @@ class CalendarDuplicateActionTest extends TestCase
 
         $copy = Calendar::where('name', 'Copia balneare')->sole();
         $this->assertSame('/resources/calendars/' . $copy->id, $response->json('visit.path'));
+        $this->assertNull($response->json('danger'));
         $this->assertSame($this->targetZone->id, $copy->zone_id);
         $this->assertSame($this->company->id, $copy->company_id);
         $this->assertSame(2, $copy->calendarItems()->count());
@@ -103,7 +96,10 @@ class CalendarDuplicateActionTest extends TestCase
 
     public function test_overlap_creates_the_copy_and_names_the_conflicts(): void
     {
-        $conflict = $this->createCalendarWithItems($this->targetZone, $this->userType, $this->company, 1, '2026-08-30', '2026-09-30');
+        $conflict = $this->createCalendarWithItems($this->company, $this->targetZone, $this->userType, [
+            'start_date' => self::SEASON_STOP,
+            'stop_date' => '2026-09-30',
+        ]);
 
         $response = $this->runAction($this->source, ['zone_id' => $this->targetZone->id, 'name' => 'Copia sovrapposta'])
             ->assertOk();
@@ -111,40 +107,91 @@ class CalendarDuplicateActionTest extends TestCase
         $copy = Calendar::where('name', 'Copia sovrapposta')->sole();
         $this->assertSame(2, $copy->calendarItems()->count());
         $this->assertSame('/resources/calendars/' . $copy->id, $response->json('visit.path'));
-        $this->assertStringContainsString("#{$copy->id}", $response->json('danger'));
-        $this->assertStringContainsString('si sovrappone', $response->json('danger'));
-        $this->assertStringContainsString("(#{$conflict->id})", $response->json('danger'));
-    }
-
-    public function test_identical_copy_is_blocked(): void
-    {
-        $calendarsBefore = Calendar::count();
-
-        $response = $this->runAction($this->source, [])->assertOk();
-
         $this->assertSame(
-            'La copia ha la stessa zona, lo stesso tipo di utenza e le stesse date dell\'originale: cambia almeno uno di questi valori.',
+            "Calendario #{$copy->id} creato, ma si sovrappone a: {$conflict->name} (#{$conflict->id})",
             $response->json('danger')
         );
-        $this->assertSame($calendarsBefore, Calendar::count());
     }
 
-    public function test_copy_with_only_a_new_name_is_blocked(): void
+    public function test_copy_of_a_calendar_without_items_warns_that_it_is_empty(): void
     {
-        $calendarsBefore = Calendar::count();
+        $empty = $this->createCalendar($this->company, $this->zone, $this->userType, ['name' => 'Calendario vuoto']);
+        // Con date sovrapposte a quelle della copia: una copia vuota non somma ritiri, quindi niente
+        // avviso di sovrapposizione.
+        $this->createCalendarWithItems($this->company, $this->targetZone, $this->userType, [
+            'start_date' => self::SEASON_STOP,
+            'stop_date' => '2026-09-30',
+        ]);
 
-        $response = $this->runAction($this->source, ['name' => 'Copia solo rinominata'])->assertOk();
+        $response = $this->runAction($empty, ['zone_id' => $this->targetZone->id, 'name' => 'Copia del vuoto'])
+            ->assertOk();
 
+        $copy = Calendar::where('name', 'Copia del vuoto')->sole();
+        $this->assertSame('/resources/calendars/' . $copy->id, $response->json('visit.path'));
         $this->assertSame(
-            'La copia ha la stessa zona, lo stesso tipo di utenza e le stesse date dell\'originale: cambia almeno uno di questi valori.',
+            "Calendario #{$copy->id} creato, ma l'originale non ha voci del calendario: la copia è vuota.",
             $response->json('danger')
         );
-        $this->assertSame($calendarsBefore, Calendar::count());
+    }
+
+    /**
+     * @dataProvider sameValuesAsTheOriginal
+     */
+    public function test_copy_identical_to_the_original_is_blocked(array $overrides): void
+    {
+        $this->assertNoCalendarCreated(function () use ($overrides) {
+            $response = $this->runAction($this->source, $overrides)->assertOk();
+
+            $this->assertSame($this->identicalMessage($this->source), $response->json('danger'));
+        });
+    }
+
+    public static function sameValuesAsTheOriginal(): array
+    {
+        return [
+            'nothing changed' => [[]],
+            'only a new name' => [['name' => 'Copia solo rinominata']],
+        ];
+    }
+
+    public function test_copy_identical_to_another_calendar_with_items_is_blocked(): void
+    {
+        $twin = $this->createCalendarWithItems($this->company, $this->targetZone, $this->userType, ['name' => 'Copia già fatta']);
+
+        $this->assertNoCalendarCreated(function () use ($twin) {
+            $response = $this->runAction($this->source, ['zone_id' => $this->targetZone->id, 'name' => 'Copia ripetuta'])
+                ->assertOk();
+
+            $this->assertSame($this->identicalMessage($twin), $response->json('danger'));
+        });
+    }
+
+    public function test_copy_with_only_new_dates_is_allowed(): void
+    {
+        $response = $this->runAction($this->source, [
+            'name' => 'Stagione successiva',
+            'start_date' => '2026-08-31',
+            'stop_date' => '2027-06-27',
+        ])->assertOk();
+
+        $copy = Calendar::where('name', 'Stagione successiva')->sole();
+        $this->assertSame('/resources/calendars/' . $copy->id, $response->json('visit.path'));
+    }
+
+    public function test_copy_with_only_a_new_user_type_is_allowed(): void
+    {
+        $domestic = UserType::factory()->create(['company_id' => $this->company->id]);
+
+        $response = $this->runAction($this->source, ['name' => 'Altro tipo di utenza', 'user_type_id' => $domestic->id])
+            ->assertOk();
+
+        $copy = Calendar::where('name', 'Altro tipo di utenza')->sole();
+        $this->assertSame('/resources/calendars/' . $copy->id, $response->json('visit.path'));
     }
 
     public function test_action_is_offered_on_the_index_toolbar_only_for_a_single_selected_calendar(): void
     {
-        $second = $this->createCalendarWithItems($this->targetZone, $this->userType, $this->company, 1, '2026-06-29', '2026-08-30');
+        $second = $this->createCalendarWithItems($this->company, $this->targetZone, $this->userType);
 
         $single = $this->actingAs($this->admin)
             ->getJson("/nova-api/calendars/actions?display=index&resources[]={$this->source->id}")
@@ -159,8 +206,11 @@ class CalendarDuplicateActionTest extends TestCase
 
     public function test_index_reads_the_zone_and_user_type_options_once(): void
     {
-        $this->createCalendarWithItems($this->targetZone, $this->userType, $this->company, 1, '2026-06-29', '2026-08-30');
-        $this->createCalendarWithItems($this->targetZone, $this->userType, $this->company, 1, '2026-09-01', '2026-09-30');
+        $this->createCalendarWithItems($this->company, $this->targetZone, $this->userType);
+        $this->createCalendarWithItems($this->company, $this->targetZone, $this->userType, [
+            'start_date' => '2026-09-01',
+            'stop_date' => '2026-09-30',
+        ]);
 
         $optionQueries = [];
         DB::listen(function ($query) use (&$optionQueries) {
@@ -177,96 +227,114 @@ class CalendarDuplicateActionTest extends TestCase
 
     public function test_other_company_calendar_is_not_duplicated(): void
     {
-        $calendarsBefore = Calendar::count();
+        $this->assertNoCalendarCreated(function () {
+            $response = $this->runAction($this->otherCalendar, ['zone_id' => $this->targetZone->id, 'name' => 'Copia di altri'])
+                ->assertOk();
 
-        $response = $this->runAction($this->otherCalendar, ['zone_id' => $this->targetZone->id, 'name' => 'Copia di altri'])
-            ->assertOk();
-
-        $this->assertSame(__('Sorry! You are not authorized to perform this action.'), $response->json('danger'));
-        $this->assertNull($response->json('visit'));
-        $this->assertSame($calendarsBefore, Calendar::count());
-        $this->assertFalse(Calendar::where('name', 'Copia di altri')->exists());
+            $this->assertSame(__('Sorry! You are not authorized to perform this action.'), $response->json('danger'));
+            $this->assertNull($response->json('visit'));
+        });
     }
 
     public function test_action_is_not_offered_on_another_company_calendar(): void
     {
-        $response = $this->actingAs($this->admin)
-            ->getJson("/nova-api/calendars/actions?resourceId={$this->otherCalendar->id}&display=detail")
-            ->assertOk();
+        $this->assertNull($this->findAction($this->detailActions($this->otherCalendar)));
+    }
 
-        $this->assertNull($this->findAction($response->json('actions')));
+    public function test_every_field_is_required(): void
+    {
+        $this->assertNoCalendarCreated(function () {
+            $this->runAction($this->source, [
+                'name' => '',
+                'zone_id' => '',
+                'user_type_id' => '',
+                'start_date' => '',
+                'stop_date' => '',
+            ])->assertStatus(422)->assertJsonValidationErrors(['name', 'zone_id', 'user_type_id', 'start_date', 'stop_date']);
+        });
     }
 
     public function test_stop_date_before_start_date_is_rejected(): void
     {
-        $calendarsBefore = Calendar::count();
-
-        $this->runAction($this->source, [
-            'zone_id' => $this->targetZone->id,
-            'start_date' => '2026-08-30',
-            'stop_date' => '2026-06-29',
-        ])->assertStatus(422)->assertJsonValidationErrors(['stop_date']);
-
-        $this->assertSame($calendarsBefore, Calendar::count());
+        $this->assertNoCalendarCreated(function () {
+            $this->runAction($this->source, [
+                'zone_id' => $this->targetZone->id,
+                'start_date' => self::SEASON_STOP,
+                'stop_date' => self::SEASON_START,
+            ])->assertStatus(422)->assertJsonValidationErrors(['stop_date']);
+        });
     }
 
     public function test_zone_and_user_type_of_another_company_are_rejected(): void
     {
-        $calendarsBefore = Calendar::count();
-
-        $this->runAction($this->source, [
-            'zone_id' => $this->otherZone->id,
-            'user_type_id' => $this->otherUserType->id,
-        ])->assertStatus(422)->assertJsonValidationErrors(['zone_id', 'user_type_id']);
-
-        $this->assertSame($calendarsBefore, Calendar::count());
+        $this->assertNoCalendarCreated(function () {
+            $this->runAction($this->source, [
+                'zone_id' => $this->otherZone->id,
+                'user_type_id' => $this->otherUserType->id,
+            ])->assertStatus(422)->assertJsonValidationErrors(['zone_id', 'user_type_id']);
+        });
     }
 
-    public function test_action_name_is_italian(): void
+    public function test_action_name_and_field_labels_are_italian(): void
     {
-        $response = $this->actingAs($this->admin)
-            ->getJson("/nova-api/calendars/actions?resourceId={$this->source->id}&display=detail")
-            ->assertOk();
+        $action = $this->findAction($this->detailActions($this->source));
 
-        $this->assertSame('Duplica calendario', $this->findAction($response->json('actions'))['name']);
+        $this->assertSame('Duplica calendario', $action['name']);
+        $this->assertSame(
+            ['Nome', 'Zona', 'Tipo di utenza', 'Data inizio', 'Data fine'],
+            collect($action['fields'])->pluck('name')->all()
+        );
     }
 
     private function runAction(Calendar $calendar, array $overrides)
     {
-        return $this->actingAs($this->admin)->postJson(self::ACTION_URI, array_merge([
+        $this->actingAs($this->admin);
+        // Come in una richiesta Nova: Calendar si avvia con l'utente autenticato e registra l'hook
+        // creating di booted(), che nei test non c'è se il model si è avviato prima di actingAs.
+        Model::clearBootedModels();
+
+        return $this->postJson(self::ACTION_URI, array_merge([
             'resources' => (string) $calendar->id,
             'name' => $this->source->name,
             'zone_id' => $this->source->zone_id,
             'user_type_id' => $this->source->user_type_id,
-            'start_date' => '2026-06-29',
-            'stop_date' => '2026-08-30',
+            'start_date' => $this->source->start_date->toDateString(),
+            'stop_date' => $this->source->stop_date->toDateString(),
         ], $overrides));
+    }
+
+    private function detailActions(Calendar $calendar): array
+    {
+        return $this->actingAs($this->admin)
+            ->getJson("/nova-api/calendars/actions?resourceId={$calendar->id}&display=detail")
+            ->assertOk()
+            ->json('actions');
     }
 
     private function findAction(array $actions): ?array
     {
-        return collect($actions)->firstWhere('uriKey', 'calendar-duplicate-action');
+        return collect($actions)->firstWhere('uriKey', self::URI_KEY);
     }
 
-    private function createCalendarWithItems($zone, $userType, $company, int $items, string $start, string $stop): Calendar
+    private function assertNoCalendarCreated(callable $run): void
     {
-        $calendar = Calendar::factory()->create([
-            'name' => 'Marina di Pietrasanta (UD) Pietrasanta - Alta Stagione (Luglio, Agosto)',
-            'zone_id' => $zone->id,
-            'user_type_id' => $userType->id,
-            'company_id' => $company->id,
-            'start_date' => $start,
-            'stop_date' => $stop,
-        ]);
+        $calendarsBefore = Calendar::count();
 
-        for ($day = 1; $day <= $items; $day++) {
-            $item = CalendarItem::factory()->create([
-                'calendar_id' => $calendar->id,
-                'day_of_week' => $day,
-                'frequency' => 'weekly',
-                'start_time' => '08:00',
-                'stop_time' => '12:00',
-            ]);
+        $run();
+
+        $this->assertSame($calendarsBefore, Calendar::count());
+    }
+
+    private function identicalMessage(Calendar $calendar): string
+    {
+        return "Esiste già un calendario con la stessa zona, lo stesso tipo di utenza e le stesse date: {$calendar->name} (#{$calendar->id}). Cambia almeno uno di questi valori.";
+    }
+
+    private function createCalendarWithItems($company, $zone, $userType, array $attributes = [], int $items = 1): Calendar
+    {
+        $calendar = $this->createCalendar($company, $zone, $userType, $attributes);
+
+        foreach ($this->createCalendarItems($calendar, $items) as $item) {
             $item->trashTypes()->attach(TrashType::factory()->create(['company_id' => $company->id])->id);
         }
 
