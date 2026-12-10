@@ -22,6 +22,15 @@
   fallito prima della modifica). Prova a mano: copia del 554 su zona 97 → detail view della 795
   con «Calendario #795 creato, ma si sovrappone a: … (#793)».
 
+### 2026-12-10 — Guida per i gestori non ancora aggiornata
+- **Requisito:** [R9](overview.md#r9)
+- **Effetto:** non fatto
+- **Decide:** dev («la guida si aggiorna prima di rispondere al cliente»; Task 7 del piano approvato:
+  dopo il rilascio in produzione)
+- **Perché:** la guida descrive una funzione che i gestori devono già trovare nel pannello: si
+  aggiorna dopo il rilascio e prima della risposta al cliente su oc:9119. Fino ad allora il ticket
+  non si chiude come `done` e la risposta al cliente non parte. È a carico del dev.
+
 ## Divergenze dal piano, task per task
 
 ### Task 1 — `DB_PASSWORD` locale generata
@@ -111,6 +120,14 @@
   perdono; un errore di validazione lo lascerebbe aperto (review finale).
 - Nel confronto della copia identica gli id dell'origine non hanno un cast `(int)`: funziona perché
   pdo_pgsql li restituisce già interi (review finale).
+- Rischio ancora aperto, dall'overview: **peso dell'index dei calendari**. I campi dell'Action si
+  serializzano per ogni riga: le opzioni di zona e tipo di utenza si leggono una volta per richiesta
+  (`test_index_reads_the_zone_and_user_type_options_once`), ma la lista delle 41 zone ERSU viaggia in
+  ogni riga (circa 6 KB a riga, da un calcolo, non da una misura). Si rivaluta sull'uso reale; se
+  pesa, l'Action si lascia solo nella detail view.
+- Conseguenza accettata, dall'overview: **«Replicare» tolto dai calendari di tutte le company**, non
+  solo di ERSU. «Duplica calendario» copre lo stesso caso, con in più i `CalendarItem`; la guida
+  ([R9](overview.md#r9)) lo deve dire.
 - Test instabile, preesistente e fuori da questo lavoro:
   `tests/Feature/Emails/TicketEmailViewsTest.php` › `partialRendersAccountEmailAndNameBeforeTariData`
   (riga 214, `assertStringContainsString($user->name, $html)`). È fallito 1 volta su 3 run nella

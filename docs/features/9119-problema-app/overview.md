@@ -1,5 +1,5 @@
 > Ticket: oc:9119
-> Stato: approvata il 2026-12-10
+> Stato: chiusa il 2026-12-10 · approvata il 2026-12-10
 
 # Problema App: duplica calendario
 
@@ -7,7 +7,7 @@
 
 Nel pannello Nova, un `company_admin` può duplicare un calendario della propria company con tutti i
 suoi `CalendarItem` e i relativi `TrashType`, scegliendo nome, zona, tipo di utenza e date del
-calendario nuovo. Il pulsante «Replicare» di Nova sulla Resource `Calendar`, che oggi crea un
+calendario nuovo. Il pulsante «Replicare» di Nova sulla Resource `Calendar`, che creava un
 calendario senza `CalendarItem`, non è più disponibile. Il filtro per calendario della Resource
 `CalendarItem` distingue i calendari con lo stesso nome, e la guida per i gestori spiega la copia.
 
@@ -15,8 +15,8 @@ calendario senza `CalendarItem`, non è più disponibile. Il filtro per calendar
 
 ERSU (ufficio URP) vuole che le utenze domestiche della zona «Pietrasanta - Utenza balneare»
 vedano lo stesso calendario del 554 «Marina di Pietrasanta (UD) Pietrasanta - Alta Stagione
-(Luglio, Agosto)», zona «Pietrasanta - Località Marina di Pietrasanta». Oggi per farlo deve
-reinserire a mano ogni `CalendarItem` con i suoi `TrashType`: «Replicare» copia solo nome, zona,
+(Luglio, Agosto)», zona «Pietrasanta - Località Marina di Pietrasanta». Prima di questo lavoro, per farlo
+doveva reinserire a mano ogni `CalendarItem` con i suoi `TrashType`: «Replicare» copia solo nome, zona,
 tipo di utenza e date. Il 10/12/2026 alle 08:20 il suo tentativo ha prodotto in produzione due
 calendari senza `CalendarItem`, il 791 e il 792.
 
@@ -77,53 +77,51 @@ i calendari stanno su zone diverse, in 20 hanno date diverse e in 3 hanno tipo d
 - <a id="r1"></a>**R1** — Un `company_admin` può lanciare «Duplica calendario» su un calendario della
   propria company, dalla detail view e dalla riga dell'index della Resource `Calendar`. L'Action
   lavora su un calendario per volta.
+  - Verifica: [CalendarDuplicateActionTest.php](../../../tests/Feature/Nova/CalendarDuplicateActionTest.php) › `test_action_is_listed_on_detail_and_on_table_row`, `test_action_is_offered_on_the_index_toolbar_only_for_a_single_selected_calendar`, `test_action_is_not_offered_on_another_company_calendar`; a mano — Claude, 2026-12-10: Nova locale con i dati di produzione, calendario 554, menu della detail view e della riga
 - <a id="r2"></a>**R2** — Il modal dell'Action chiede nome, zona, tipo di utenza, data di inizio e
   data di fine, tutti obbligatori e precompilati con i valori del calendario di origine. Zona e tipo
   di utenza si scelgono solo fra quelli della company dell'utente.
+  - Verifica: [CalendarDuplicateActionTest.php](../../../tests/Feature/Nova/CalendarDuplicateActionTest.php) › `test_modal_fields_are_prefilled_and_limited_to_the_company`, `test_zone_and_user_type_of_another_company_are_rejected`, `test_stop_date_before_start_date_is_rejected`; a mano — Claude, 2026-12-10: modal del 554 precompilato, 41 zone e 6 tipi di utenza, tutti ERSU
 - <a id="r3"></a>**R3** — Alla conferma nasce un calendario nuovo con i valori del modal e la company
   dell'utente. Il calendario nuovo ha una copia di ogni `CalendarItem` dell'originale, con gli stessi
   `day_of_week`, `frequency`, `start_time`, `stop_time`, `base_date` e `TrashType` del pivot. Il
   calendario di origine resta invariato. Se la copia fallisce a metà, non resta nessun calendario
   nuovo.
-- <a id="r4"></a>**R4** — Se il calendario nuovo ha date sovrapposte a un calendario con `CalendarItem`
-  della stessa zona e dello stesso tipo di utenza, la copia nasce comunque e l'utente vede un
-  messaggio che nomina i calendari in conflitto. Senza sovrapposizioni, l'utente arriva alla detail
-  view del calendario nuovo.
+  - Verifica: [CalendarDuplicateTest.php](../../../tests/Feature/Calendar/CalendarDuplicateTest.php) › `test_duplicate_copies_every_calendar_item_with_its_trash_types`, `test_duplicate_leaves_the_original_unchanged`, `test_duplicate_rolls_back_when_copying_an_item_fails`, `test_duplicate_of_a_calendar_without_items_creates_an_empty_calendar`; a mano — Claude, 2026-12-10: 554 copiato in zona 97 (calendario 793), stessa impronta dei 7 `CalendarItem` con `base_date` e `TrashType`
+- <a id="r4"></a>**R4** — Se il calendario nuovo ha date sovrapposte a un calendario con `CalendarItem` della stessa zona e
+  dello stesso tipo di utenza, la copia nasce comunque e l'utente vede un messaggio che nomina i
+  calendari in conflitto. Con o senza sovrapposizioni, l'utente arriva alla detail view del
+  calendario nuovo.
+  - Verifica: [CalendarDuplicateActionTest.php](../../../tests/Feature/Nova/CalendarDuplicateActionTest.php) › `test_overlap_creates_the_copy_and_names_the_conflicts`, `test_running_the_action_creates_the_copy_and_visits_it`; [CalendarDuplicateTest.php](../../../tests/Feature/Calendar/CalendarDuplicateTest.php) › `test_overlapping_calendars_returns_only_same_zone_and_user_type_with_items`; a mano — Claude, 2026-12-10: copia 795 sovrapposta alla 793, detail view della copia con il messaggio che nomina la 793
 - <a id="r5"></a>**R5** — «Replicare» non compare più sulla Resource `Calendar`; sulla Resource
   `CalendarItem` resta disponibile.
+  - Verifica: [CalendarPolicyTest.php](../../../tests/Feature/Policies/CalendarPolicyTest.php) › `test_calendar_cannot_be_replicated`, `test_calendar_item_can_still_be_replicated`; a mano — Claude, 2026-12-10: menu del calendario 554 senza «Replicare», menu del `CalendarItem` 3911 con «Replicare»
 - <a id="r6"></a>**R6** — Il nome dell'Action, le etichette dei suoi campi e i messaggi scritti per
   l'Action compaiono in italiano nel pannello.
+  - Verifica: [CalendarDuplicateActionTest.php](../../../tests/Feature/Nova/CalendarDuplicateActionTest.php) › `test_action_name_is_italian`, `test_identical_copy_is_blocked`; a mano — Claude, 2026-12-10: nome, etichette e messaggi in italiano nel Nova locale
 - <a id="r7"></a>**R7** — Se zona, tipo di utenza, data di inizio e data di fine sono tutte uguali a
   quelle del calendario di origine, la copia non nasce e l'utente vede un messaggio che chiede di
   cambiarne almeno una.
+  - Verifica: [CalendarDuplicateActionTest.php](../../../tests/Feature/Nova/CalendarDuplicateActionTest.php) › `test_identical_copy_is_blocked`, `test_copy_with_only_a_new_name_is_blocked`; a mano — Claude, 2026-12-10: conferma del modal del 554 senza modifiche, messaggio e nessun calendario nuovo
 - <a id="r8"></a>**R8** — Nel filtro per calendario della Resource `CalendarItem` ogni calendario ha la
   sua opzione, con nome, zona e id, anche quando più calendari hanno lo stesso nome.
+  - Verifica: [CalendarItemsCalendarFilterTest.php](../../../tests/Feature/Nova/CalendarItemsCalendarFilterTest.php) › `test_calendars_with_the_same_name_have_distinct_options`; a mano — Claude, 2026-12-10: 554, 791 e 792 come voci distinte nel filtro
 - <a id="r9"></a>**R9** — La guida per i gestori spiega come duplicare un calendario, ed è aggiornata
   prima della risposta al cliente su oc:9119.
+  - Non fatto: [a carico del dev, dopo il rilascio e prima della risposta al cliente](notes.md#2026-12-10--guida-per-i-gestori-non-ancora-aggiornata)
 
 ## Rischi
 
-- **Copia identica sopra l'origine.** Con i campi precompilati, una conferma senza modifiche
-  creerebbe un calendario identico nella stessa zona: è lo schema di 791 e 792, e con i
-  `CalendarItem` del 554 i 2147 indirizzi della zona 94 con tipo 5 vedrebbero ogni raccolta due
-  volte. Mitigato da [R7](#r7); le altre sovrapposizioni restano possibili, con il messaggio di
-  [R4](#r4), perché le stagioni consecutive con un giorno in comune sono un uso reale.
-- **Peso dell'index dei calendari.** I campi dell'Action si calcolano per ogni riga: le opzioni di
-  zona e tipo di utenza si leggono una volta per richiesta, ma la lista delle 41 zone ERSU viaggia
-  in ogni riga (circa 6 KB a riga, da un calcolo, non da una misura). Si rivaluta sull'uso reale;
-  se pesa, l'Action si lascia solo nella detail view.
-- **Nova locale diverso da quello di produzione.** I test girerebbero sulla 4.26.3 mentre la
-  produzione ha la 4.29.4. Mitigato dal primo task del piano: setup locale, `composer install` dal
-  `composer.lock` e copia del database di produzione senza i dati di `tickets` (159 MB invece di
-  34 GB).
-- **«Replicare» tolto per tutte le company**, non solo per ERSU: «Duplica calendario» copre lo
-  stesso caso, con in più i `CalendarItem`.
+- **Peso dell'index dei calendari:** ancora aperto, spostato nei
+  [Follow-up di notes.md](notes.md#follow-up).
+- **«Replicare» tolto per tutte le company:** conseguenza accettata, spostata nei
+  [Follow-up di notes.md](notes.md#follow-up).
 
 ## Out of scope
 
 - Copia di più calendari insieme verso la stessa zona: l'Action lavora su un calendario per volta.
-- Controllo che il tipo di utenza scelto sia collegato alla zona (`user_type_zone`): oggi in
-  produzione c'è un solo calendario ERSU con `CalendarItem` in questa situazione.
+- Controllo che il tipo di utenza scelto sia collegato alla zona (`user_type_zone`): al 10/12/2026
+  in produzione c'è un solo calendario ERSU con `CalendarItem` in questa situazione.
 - Filtro per company nelle select `BelongsTo` del form standard di `Calendar` (`relatableQuery`).
 - `BelongsTo` del calendario nel form di `CalendarItem`, che mostra solo il nome.
 - `$fillable` di `CalendarItem` con quattro colonne che non esistono.
@@ -135,13 +133,17 @@ i calendari stanno su zone diverse, in 20 hanno date diverse e in 3 hanno tipo d
 
 ## Moduli toccati
 
-Previsti, nel repo `portapporta`:
+Nel repo `portapporta`, da git (`git diff --name-only $(git merge-base develop HEAD)..HEAD`):
 
+- `app/Models/Calendar.php` (`duplicate`, `overlappingCalendars`)
 - `app/Nova/Actions/CalendarDuplicateAction.php` (nuovo)
 - `app/Nova/Calendar.php` (registrazione dell'Action)
-- `app/Policies/CalendarPolicy.php` (metodo `replicate`)
 - `app/Nova/Filters/CalendarItemsCalendarFilter.php` (opzioni)
+- `app/Policies/CalendarPolicy.php` (metodo `replicate`)
 - `lang/vendor/nova/it.json` (traduzioni)
-- `tests/Feature/` (test nuovi sull'Action, sulla policy e sul filtro)
+- `tests/Feature/Calendar/CalendarDuplicateTest.php`, `tests/Feature/Nova/CalendarDuplicateActionTest.php`,
+  `tests/Feature/Nova/CalendarItemsCalendarFilterTest.php`, `tests/Feature/Policies/CalendarPolicyTest.php`
+  (nuovi)
+- `docs/features/9119-problema-app/` (overview, piano, note)
 
-Fuori dal repo: la guida per i gestori (Google Doc).
+Fuori dal repo: la guida per i gestori (Google Doc), ancora da aggiornare ([R9](#r9)).

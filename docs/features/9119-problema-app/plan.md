@@ -1,4 +1,5 @@
 > Ticket: oc:9119
+> Stato: seguito, con 3 divergenze annotate in notes.md
 
 # Duplica calendario — piano di implementazione
 
