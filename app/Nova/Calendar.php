@@ -2,7 +2,7 @@
 
 namespace App\Nova;
 
-use Illuminate\Http\Request;
+use App\Nova\Actions\CalendarDuplicateAction;
 use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Date;
 use Laravel\Nova\Fields\HasMany;
@@ -83,8 +83,11 @@ class Calendar extends Resource
                 ->required(),
             BelongsTo::make(__('zone'), 'zone', Zone::class),
             BelongsTo::make(__('userType'), 'userType', userType::class),
-            Date::make(__('Start Date'), 'start_date'),
-            Date::make(__('Stop Date'), 'stop_date'),
+            Date::make(__('Start Date'), 'start_date')
+                ->rules('required', 'date'),
+            // Stessa regola del modal di «Duplica calendario», da cui si arriva qui (oc:9119).
+            Date::make(__('Stop Date'), 'stop_date')
+                ->rules('required', 'date', 'after_or_equal:start_date'),
             HasMany::make('Calendar Items', 'CalendarItems'),
         ];
     }
@@ -130,6 +133,8 @@ class Calendar extends Resource
      */
     public function actions(NovaRequest $request)
     {
-        return [];
+        return [
+            new CalendarDuplicateAction($this->resource),
+        ];
     }
 }

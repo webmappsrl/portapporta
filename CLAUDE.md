@@ -36,6 +36,7 @@ API Laravel 9 (PHP 8.2) di PortAPPorta: calendari di raccolta rifiuti, segnalazi
 | Zona e posizione dei ticket | Derivazione zone_id, geocoding Nominatim, missed_withdraw_date, city in location_address — oc:8099, oc:8113, oc:8054 | [docs/knowledge/ticket-zona-e-posizione.md](docs/knowledge/ticket-zona-e-posizione.md) |
 | Instradamento email Lunigiana | Routing esclusivo con fallback, config, follow-up queue — oc:7616, oc:8111 | [docs/knowledge/lunigiana-routing.md](docs/knowledge/lunigiana-routing.md) |
 | Calendario per zona: tipo di utenza | `user_type_id` nei ritiri e filtro — oc:8655 | [docs/knowledge/8655-pap-api-calendar-by-zone-tipo-di-utenza-nei-ritiri-e-filtro-user-type-id.md](docs/knowledge/8655-pap-api-calendar-by-zone-tipo-di-utenza-nei-ritiri-e-filtro-user-type-id.md) |
+| Copia di un calendario | Action «Duplica calendario», copie identiche, sovrapposizioni, «Replicare» spento — oc:9119 | [docs/knowledge/9119-duplica-calendario.md](docs/knowledge/9119-duplica-calendario.md) |
 | Campi Nova di Address e Ticket | Select user_type, campi contatto, email ticket — oc:8101, oc:8058 | [docs/knowledge/nova-campi-address-ticket.md](docs/knowledge/nova-campi-address-ticket.md) |
 | Pulizia PendingAttachment | Prune dei file Trix e sua attivazione reale — oc:8057 | [docs/knowledge/prune-pending-attachment.md](docs/knowledge/prune-pending-attachment.md) |
 | DB di test dedicato | Guard, APP_KEY, throttle, CI — oc:7991 | [docs/knowledge/test-db-dedicato.md](docs/knowledge/test-db-dedicato.md) |
