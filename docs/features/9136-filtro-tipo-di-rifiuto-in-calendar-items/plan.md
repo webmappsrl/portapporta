@@ -1,11 +1,13 @@
 > Ticket: oc:9136
-> Stato: seguito, con 2 divergenze annotate in notes.md
+> Stato: seguito, con 3 divergenze annotate in notes.md
 
 # Piano — Filtro "tipo di rifiuto" in Calendar Items
 
 Branch: `feature/oc-9136-filtro-tipo-di-rifiuto-in-calendar-items`. Tutto nel repo `portapporta`. Nessun commit durante l'esecuzione. Commit previsti: `feat(oc:9136): …` per il codice, `test(oc:9136): …` per i test.
 
 ## Task 1 — Resa HTML dei tipi di rifiuto ([R1](overview.md#r1), [R2](overview.md#r2), [R3](overview.md#r3))
+> ⚠️ L'implementazione ha deviato da questo task: [notes.md](notes.md#task-1--resa-html-dei-tipi-di-rifiuto)
+
 - Aggiungere in `App\Models\CalendarItem` il metodo `trashTypesBadgesHtml(): string`, che produce l'HTML della colonna. Se la relazione `trashTypes` è già caricata la usa senza nuove query.
 - Per ogni tipo: `<span>` con pallino (`display:inline-block`, 10px, `border-radius:50%`, `border:1px solid rgba(0,0,0,.25)`) e il nome passato a `e()`.
 - Pallino solo se il colore passa `/^#[0-9a-f]{6}$/i`; altrimenti solo il nome. Nome mancante → stringa vuota.
