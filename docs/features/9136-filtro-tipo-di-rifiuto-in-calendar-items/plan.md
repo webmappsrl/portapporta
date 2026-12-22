@@ -1,5 +1,5 @@
 > Ticket: oc:9136
-> Stato: approvato il 2026-12-22
+> Stato: seguito, con 2 divergenze annotate in notes.md
 
 # Piano — Filtro "tipo di rifiuto" in Calendar Items
 
