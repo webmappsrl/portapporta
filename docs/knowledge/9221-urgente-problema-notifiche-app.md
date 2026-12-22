@@ -2,8 +2,6 @@
 
 ## Come funziona oggi
 
-> In produzione dal deploy di oc:9221 del 22/12/2026: questa riga si toglie con il push successivo al deploy.
-
 - Il gestore crea la notifica dalla Resource Nova `PushNotification`: titolo, messaggio, zone, `schedule_date` (vuota = invio immediato).
 - `PushNotificationObserver::created()` mette in coda `ProcessPushNotification` con `->delay($pushNotification->schedule_date)`. Modificare `schedule_date` dopo la creazione **non** riprogramma il job.
 - `ProcessPushNotification::handle()` rilegge la notifica dal database ed esce se `status` è `true` o se `batch_status` non è vuoto; poi prende `Cache::lock("push-notification:{id}", 600)` e rifà il controllo. I destinatari vengono da `PushNotification::recipientTokens()`: token FCM distinti degli utenti della company con **almeno un** indirizzo in una delle zone, con una query sola. I token sono divisi in batch da 999, mandati come catena di `SendBatchNotification` dentro un `Bus::batch`.

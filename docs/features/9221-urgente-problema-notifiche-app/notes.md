@@ -40,6 +40,7 @@ Le notifiche sono 30 e non 29 come nel piano: la simulazione include anche la #3
 
 ## Decisioni
 
+- 2026-12-22 — Deploy in produzione alle 11:08 (`6a46213`); il controllo dell'invio delle 18:00 lo fa il dev. L'aggiornamento della documentazione dopo il deploy va con un push diretto su `develop` (dev). **Scartato:** controllo automatico delle 18:00 da questa sessione.
 - 2026-12-22 — Overview chiusa prima del deploy, con la `Verifica` di [R7](overview.md#r7) da completare: PR e merge su `main` subito, perché il server fa il deploy da `main`, ed esito del deploy e misure «dopo» in un push successivo (dev). **Scartato:** deploy dal branch con un solo merge dopo la prova delle 18:00.
 - 2026-12-22 — Correzioni dalla review prima del commit (dev, «best practice»): `withoutOverlapping(5)` perché il mutex di default dura 24 ore nella cache `file` e un `schedule:run` interrotto spegnerebbe il recupero per un giorno; `push:retry-failed` filtra `schedule_date <= now()` perché senza filtro avrebbe inviato subito le 29 notifiche future create negli ultimi 7 giorni; messaggi di esito dei due comandi neutri, perché il job può saltare la notifica. **Scartato:** lasciare i comandi identici a produzione.
 - 2026-12-22 — Il log `push_notifications.log` non scrive più i nomi degli utenti per zona: la query unica non li carica. Resta `Total tokens to send`.

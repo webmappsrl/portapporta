@@ -51,12 +51,14 @@ con 6-8 notifiche per orario: senza correzione falliscono allo stesso modo, a pa
 - <a id="r6"></a>**R6** — Prima del deploy, per ogni notifica ERSU ancora in coda (#310–345 non inviate), la nuova selezione è calcolata sui dati di produzione **senza inviare nulla e senza scrivere**, e il numero di destinatari è mostrato al dev accanto a quello della logica attuale.
   - Verifica: a mano — agente, 2026-12-22: simulazione mostrata al dev, in sola lettura su `php-prod-pap`, tabella in [notes.md](notes.md#task-5-simulazione-sui-dati-di-produzione)
 - <a id="r7"></a>**R7** — Entro le 17:30 del 22/12/2026 la correzione è in produzione: il working tree del server corrisponde a `main` senza modifiche locali, la migration dell'indice è applicata e Horizon è riavviato, così i 29 job già in coda girano con il codice nuovo.
-  - Verifica: a mano — dev, 2026-12-22: da eseguire al deploy con il Task 6, Step 7 e 8 di [plan.md](plan.md); l'esito si aggiunge con un push successivo, per decisione del dev
+  - Verifica: a mano — agente, 2026-12-22: deploy di `6a46213` alle 11:08 con backup, `git status` senza modifiche al codice, migration dell'indice applicata, `docker restart horizon-prod-pap` (PID 1 nuovo), `push:monitor` nello scheduler, 29 job ancora in coda (Task 6, Step 2–7 di [plan.md](plan.md))
+  - Verifica: a mano — dev, 2026-12-22: invio delle #311–317 alle 18:00 controllato dal dev
 
 ## Rischi
 
 - Superati con questo lavoro: il doppio invio fra job ritardato e `push:monitor` (lock per notifica e stato riletto dal database, [R3](#r3)) e il tempo della selezione ([R2](#r2), misure in [timing-report.md](timing-report.md)).
-- Ancora aperti fino al deploy, gestiti dai passi del Task 6 di [plan.md](plan.md): working tree di produzione modificato, ritorno indietro tramite il backup in `/root/backup/oc9221-2026-12-22/`, pipeline `Laravel PROD` ferma a `composer install` (il deploy è manuale), Horizon da riavviare con `docker restart horizon-prod-pap` e mai con `horizon:terminate` da `php-prod-pap`. Si chiudono con il push successivo al deploy.
+- Superati con il deploy del 22/12/2026: working tree di produzione modificato (ora corrisponde a `main`) e Horizon con la classe vecchia (riavviato con `docker restart horizon-prod-pap`; la regola è nel `CLAUDE.md`).
+- Ancora aperti: la pipeline `Laravel PROD` ferma a `composer install`, quindi il deploy resta manuale (follow-up in [notes.md](notes.md)); il ritorno indietro resta possibile con il backup in `/root/backup/oc9221-2026-12-22/` finché il dev non decide di cancellarlo.
 
 ## Out of scope
 

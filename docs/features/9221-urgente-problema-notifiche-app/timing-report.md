@@ -47,4 +47,18 @@ token FCM uguali su utenti diversi, che la query nuova conta una volta sola.
 
 ## Dopo il deploy
 
-_Da compilare con le stesse misure, con l'indice su `addresses.user_id` presente._
+Stesse misure, 22/12/2026 alle 11:10 (ora italiana), dopo il deploy di `6a46213` con l'indice
+`addresses_user_id_index` presente.
+
+| Misura | Prima | Dopo |
+|---|---|---|
+| Logica vecchia, #311 (17.862 query) | 45,46 s (2,29 ms a query) | 15,16 s (0,64 ms a query) |
+| Query per utente (`EXPLAIN ANALYZE`) | `Seq Scan`, 4,05 ms | `Index Scan using addresses_user_id_index`, 0,047 ms |
+| Query nuova, #307 (23 zone) | 49,8 ms | 50,1 ms |
+| Query nuova, 7 notifiche del 22/12 alle 18:00 | 0,006 – 0,035 s | 0,007 – 0,033 s |
+| 8 notifiche del 28/12 in parallelo | 0,010 – 0,048 s, 0,58 s in tutto | 0,010 – 0,050 s, 0,64 s in tutto |
+
+L'indice serve soprattutto alla logica vecchia e a ogni lettura degli indirizzi di un utente: la
+query nuova legge comunque tutti gli indirizzi delle zone con un `Hash Semi Join`, e il suo tempo
+non cambia. Con la sola logica vecchia e l'indice, una notifica ERSU starebbe comunque a 15 s,
+un quarto del timeout: la query unica è quella che toglie il problema.
