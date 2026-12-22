@@ -43,13 +43,12 @@ API Laravel 9 (PHP 8.2) di PortAPPorta: calendari di raccolta rifiuti, segnalazi
 | DB di test dedicato | Guard, APP_KEY, throttle, CI — oc:7991 | [docs/knowledge/test-db-dedicato.md](docs/knowledge/test-db-dedicato.md) |
 | Risposta ai ticket via mail | Azione Nova `TicketAnswerViaMail`: rich text, immagini inline, allegati | [docs/knowledge/ticket-answer-via-mail.md](docs/knowledge/ticket-answer-via-mail.md) |
 | Notifiche push programmate | Selezione destinatari, lock anti-duplicato, push:monitor e finestra di recupero — oc:9221 | [docs/knowledge/9221-urgente-problema-notifiche-app.md](docs/knowledge/9221-urgente-problema-notifiche-app.md) |
-| Tipi di rifiuto nei Calendar Items | Colonna con pallino del colore, filtro per TrashType, resa nel form — oc:9136 | [docs/knowledge/9136-filtro-tipo-di-rifiuto-in-calendar-items.md](docs/knowledge/9136-filtro-tipo-di-rifiuto-in-calendar-items.md) |
 
 ## Trappole
 
 Regole path-scoped in `.claude/rules/`, caricate quando si tocca il codice che le riguarda:
 
 - `ticket-zona.md` — SRID nelle query spaziali, ordinamento zone, Nominatim, separatore ` — ` (`app/Models`, `app/Http/Controllers`)
-- `nova.md` — company fallback e options/rules in Address, canRun delle Action, HTML nel form, Heading, wrapping (`app/Nova`)
+- `nova.md` — company fallback e options/rules in Address (`app/Nova`)
 - `test.md` — APP_KEY, throttle, `verifyCalendarItemSchedule`, etichette tradotte (`tests`)
 - `scheduler.md` — `model:prune --model` e cron di produzione (`app/Console`)
