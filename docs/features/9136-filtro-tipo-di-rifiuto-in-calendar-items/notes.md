@@ -49,6 +49,7 @@ Nessuna.
 
 ## Follow-up
 
+- `CLAUDE.md` non aggiornato su richiesta del dev (2026-12-22): l'aggiornamento lo fa Alessandro Peci, se serve. Mancano la riga nell'indice `## Conoscenza` per `docs/knowledge/9136-filtro-tipo-di-rifiuto-in-calendar-items.md` e, in `## Trappole`, la voce `nova.md` che non nomina le trappole nuove (HTML nel form, Heading, wrapping).
 - `CLAUDE.md`, tabella Comandi: il container locale si chiama `php_portapporta`, non `php_PortAPPorta`. **⚠️ Superato (2026-12-22):** non è un errore. `compose.yml` usa `container_name: "php_${APP_NAME}"`, quindi il nome dipende dal `.env` di ciascuno, e `CLAUDE.md` lo dice già («nomi container da `APP_NAME` in `.env`»).
 - `App\Models\CalendarItem::$fillable` contiene `trash_type_id`, colonna che in `calendar_items` non esiste più.
 - `CalendarItemsCalendarFilter::apply()` passa il valore del filtro a `where('calendar_id', …)` senza controllarlo: un valore non numerico nell'URL dà un errore Postgres.
