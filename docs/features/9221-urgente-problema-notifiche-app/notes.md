@@ -40,6 +40,7 @@ Le notifiche sono 30 e non 29 come nel piano: la simulazione include anche la #3
 
 ## Decisioni
 
+- 2026-12-22 — Overview chiusa prima del deploy, con la `Verifica` di [R7](overview.md#r7) da completare: PR e merge su `main` subito, perché il server fa il deploy da `main`, ed esito del deploy e misure «dopo» in un push successivo (dev). **Scartato:** deploy dal branch con un solo merge dopo la prova delle 18:00.
 - 2026-12-22 — Correzioni dalla review prima del commit (dev, «best practice»): `withoutOverlapping(5)` perché il mutex di default dura 24 ore nella cache `file` e un `schedule:run` interrotto spegnerebbe il recupero per un giorno; `push:retry-failed` filtra `schedule_date <= now()` perché senza filtro avrebbe inviato subito le 29 notifiche future create negli ultimi 7 giorni; messaggi di esito dei due comandi neutri, perché il job può saltare la notifica. **Scartato:** lasciare i comandi identici a produzione.
 - 2026-12-22 — Il log `push_notifications.log` non scrive più i nomi degli utenti per zona: la query unica non li carica. Resta `Total tokens to send`.
 - 2026-12-22 — Stack locale avviato con porte alternative (`DOCKER_PHP_PORT=9010`, mailpit 1026/8026, firebase 4010) per non fermare i container di forestas; il container si chiama `php_portapporta`.

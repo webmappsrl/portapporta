@@ -1,5 +1,5 @@
 > Ticket: oc:9221
-> Stato: approvata il 2026-12-22
+> Stato: chiusa il 2026-12-22 · approvata il 2026-12-22
 
 # URGENTE: Problema notifiche app
 
@@ -8,7 +8,7 @@
 Le notifiche push programmate da Nova partono all'orario indicato anche quando molte sono
 programmate alla stessa ora. La selezione dei destinatari passa da una query per utente a una
 query sola, e uno scheduler recupera entro un'ora le notifiche che per qualunque motivo non sono
-partite. Il codice delle push che oggi esiste solo sul server di produzione entra nel repo.
+partite. Il codice delle push che esisteva solo sul server di produzione entra nel repo.
 
 ## Perché
 
@@ -38,21 +38,25 @@ con 6-8 notifiche per orario: senza correzione falliscono allo stesso modo, a pa
 ## Requisiti
 
 - <a id="r1"></a>**R1** — Un utente della company con `fcm_token` riceve la notifica se **almeno uno** dei suoi indirizzi ha `zone_id` fra le `zone_ids` della notifica; la riceve una volta sola, anche con più indirizzi in zona, e ogni token FCM compare una volta sola nell'invio.
+  - Verifica: [PushNotificationRecipientsTest.php](../../../tests/Feature/PushNotificationRecipientsTest.php) › `test_user_with_one_address_in_zone_receives`
 - <a id="r2"></a>**R2** — La selezione dei destinatari di una notifica ERSU richiede un numero di query che non cresce con il numero di utenti, e 8 notifiche ERSU programmate alla stessa ora completano la selezione entro il `timeout` del job.
+  - Verifica: [PushNotificationRecipientsTest.php](../../../tests/Feature/PushNotificationRecipientsTest.php) › `test_query_count_does_not_grow_with_users`
+  - Verifica: a mano — agente, 2026-12-22: misura mostrata al dev, 8 notifiche in parallelo sul database di produzione in 0,58 s, vedi [timing-report.md](timing-report.md)
 - <a id="r3"></a>**R3** — Il job non invia una notifica già processata: esce se `status` è `true` o se `batch_status` non è vuoto, letti dal database al momento dell'esecuzione. Con zero destinatari la notifica è segnata come completata. Se la creazione del batch fallisce, i batch vengono eseguiti direttamente (comportamento oggi presente solo in produzione).
+  - Verifica: [ProcessPushNotificationTest.php](../../../tests/Feature/ProcessPushNotificationTest.php) › `test_skips_when_lock_is_held`
 - <a id="r4"></a>**R4** — Ogni minuto lo scheduler recupera le notifiche con `status` `false`, `batch_status` vuoto e `schedule_date` compresa fra 60 e 10 minuti prima di adesso, e le invia. Non invia mai notifiche programmate da più di 60 minuti, né una notifica che un altro processo sta già inviando. Una notifica uscita dalla finestra senza essere partita produce una riga di livello `error` nel log di default, una sola volta.
+  - Verifica: [MonitorPushNotificationsTest.php](../../../tests/Feature/MonitorPushNotificationsTest.php) › `test_ignores_notification_scheduled_61_minutes_ago`
 - <a id="r5"></a>**R5** — I comandi `push:monitor` (con `--dry-run`) e `push:retry-failed` sono nel repo; `push:retry-failed` non reinvia notifiche con `status` `true`.
+  - Verifica: [RetryFailedPushNotificationsTest.php](../../../tests/Feature/RetryFailedPushNotificationsTest.php) › `test_does_not_resend_sent_notification_by_id`
 - <a id="r6"></a>**R6** — Prima del deploy, per ogni notifica ERSU ancora in coda (#310–345 non inviate), la nuova selezione è calcolata sui dati di produzione **senza inviare nulla e senza scrivere**, e il numero di destinatari è mostrato al dev accanto a quello della logica attuale.
+  - Verifica: a mano — agente, 2026-12-22: simulazione mostrata al dev, in sola lettura su `php-prod-pap`, tabella in [notes.md](notes.md#task-5-simulazione-sui-dati-di-produzione)
 - <a id="r7"></a>**R7** — Entro le 17:30 del 22/12/2026 la correzione è in produzione: il working tree del server corrisponde a `main` senza modifiche locali, la migration dell'indice è applicata e Horizon è riavviato, così i 29 job già in coda girano con il codice nuovo.
+  - Verifica: a mano — dev, 2026-12-22: da eseguire al deploy con il Task 6, Step 7 e 8 di [plan.md](plan.md); l'esito si aggiunge con un push successivo, per decisione del dev
 
 ## Rischi
 
-- **Deploy su un working tree modificato.** `git pull` si ferma sui file modificati in produzione. Mitigazione: il contenuto del server entra nel repo con questo lavoro ([R3](#r3), [R5](#r5)); al deploy si salva una copia dei file locali e si allinea il server a `main`, verificando con `git status` che non resti nulla.
-- **Ritorno indietro.** Un `git revert` riporterebbe a un job senza controlli anti-duplicato, peggiore di quello di ieri. Mitigazione: prima del deploy i file locali del server e il loro diff si copiano in `/root/backup/oc9221-2026-12-22/`; il ritorno è checkout di `ae8f7b8` dei file toccati, ricopia dal backup e riavvio di `horizon-prod-pap`.
-- **Pipeline di deploy rotta.** `laravel-prod-pipe.yml` lancia `deploy_prod.sh`, che il `CLAUDE.md` vieta e che fallisce dagli ultimi tre push su `main`. Mitigazione: il deploy si fa a mano nei container, con i passi scritti nel piano e confermati dal dev; il fallimento atteso della pipeline non va scambiato per un errore del lavoro.
-- **Horizon con la classe vecchia.** Un worker già avviato non rilegge `ProcessPushNotification`. Mitigazione: `docker restart horizon-prod-pap`, non `horizon:terminate`: lanciato da `php-prod-pap` quest'ultimo manda `SIGTERM` al PID 1 di quel container, che è il master di php-fpm, e lascia Horizon con la classe vecchia. Dopo il riavvio si controlla che il PID 1 di `horizon-prod-pap` sia un processo nuovo.
-- **Doppio invio fra job ritardato e `push:monitor`.** Mitigazione: margine di 10 minuti, controlli di [R3](#r3) letti dal database e un lock per notifica.
-- **Tempo.** La scadenza è stasera alle 18:00. Se a metà pomeriggio la correzione non è pronta, si alzano solo `timeout` e `retry_after` come tampone, e il resto segue.
+- Superati con questo lavoro: il doppio invio fra job ritardato e `push:monitor` (lock per notifica e stato riletto dal database, [R3](#r3)) e il tempo della selezione ([R2](#r2), misure in [timing-report.md](timing-report.md)).
+- Ancora aperti fino al deploy, gestiti dai passi del Task 6 di [plan.md](plan.md): working tree di produzione modificato, ritorno indietro tramite il backup in `/root/backup/oc9221-2026-12-22/`, pipeline `Laravel PROD` ferma a `composer install` (il deploy è manuale), Horizon da riavviare con `docker restart horizon-prod-pap` e mai con `horizon:terminate` da `php-prod-pap`. Si chiudono con il push successivo al deploy.
 
 ## Out of scope
 
@@ -61,17 +65,17 @@ con 6-8 notifiche per orario: senza correzione falliscono allo stesso modo, a pa
 - Correggere `deploy_prod.sh`, `launch_horizon.sh` e la pipeline di produzione: follow-up di oc:8843. `scripts/update_portapporta.sh`, presente solo sul server, resta fuori dal repo.
 - Reinviare le 7 notifiche fallite il 21/12 e le 24 scadute dal 2024: decide il cliente. Secondo il dev, lo stesso messaggio è già ripetuto nelle notifiche programmate per i giorni successivi, a partire da stasera alle 18:00.
 - La notifica ERSU programmata per il 07/12/2027: dato inserito dal cliente.
-- Un canale di allerta (Slack, email, Sentry) per le notifiche non partite: in produzione oggi non ce n'è nessuno; follow-up (dev, 22/12/2026).
+- Un canale di allerta (Slack, email, Sentry) per le notifiche non partite: in produzione al 22/12/2026 non ce n'è nessuno; follow-up (dev, 22/12/2026).
 - Il recupero delle notifiche immediate (`schedule_date` vuoto): `push:monitor` guarda solo le notifiche programmate (dev, 22/12/2026).
 
 ## Moduli toccati
 
-Previsti, tutti nel repo principale `webmappsrl/portapporta`:
+Tutti nel repo principale `webmappsrl/portapporta`:
 
 - `app/Jobs/ProcessPushNotification.php`
+- `app/Models/PushNotification.php`
 - `app/Console/Commands/MonitorPushNotifications.php` (nuovo, dal server)
 - `app/Console/Commands/RetryFailedPushNotifications.php` (nuovo, dal server)
 - `app/Console/Kernel.php`
-- `database/migrations/<data>_add_user_id_index_to_addresses_table.php` (nuovo)
-- `config/horizon.php` o proprietà `$timeout` del job, se serve per [R2](#r2)
-- `tests/Feature/` — test della selezione, dei controlli anti-duplicato e della finestra di `push:monitor`
+- `database/migrations/2026_12_22_000000_add_user_id_index_to_addresses_table.php` (nuovo)
+- `tests/Feature/PushNotificationRecipientsTest.php`, `ProcessPushNotificationTest.php`, `MonitorPushNotificationsTest.php`, `RetryFailedPushNotificationsTest.php` (nuovi)

@@ -1,5 +1,5 @@
 > Ticket: oc:9221
-> Stato: approvato il 2026-12-22
+> Stato: seguito, con 3 divergenze annotate in notes.md
 
 # Notifiche push puntuali — Implementation Plan
 
