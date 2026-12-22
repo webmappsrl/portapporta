@@ -19,6 +19,8 @@ class Kernel extends ConsoleKernel
         // $schedule->command('inspire')->hourly();
         $schedule->command('horizon:snapshot')->everyFiveMinutes();
         $schedule->command('tickets:update-execute')->dailyAt('22:00');
+        // oc:9221: recupera entro un'ora le notifiche push non partite.
+        $schedule->command('push:monitor')->everyMinute()->withoutOverlapping(5);
         $schedule->command('model:prune', [
             '--model' => [PendingAttachment::class],
         ])->daily();
