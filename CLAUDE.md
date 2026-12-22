@@ -8,6 +8,7 @@ API Laravel 9 (PHP 8.2) di PortAPPorta: calendari di raccolta rifiuti, segnalazi
 
 - **I test girano solo sul database `pap_test`, mai su `pap`** (un guard in `TestCase::setUp()` abortisce altrimenti).
 - **Non lanciare `scripts/deploy_prod.sh` né `scripts/launch_horizon.sh`**: fanno composer/artisan/screen sull'host, non sui container (oc:8843, follow-up aperto). Prima di un deploy leggi [docs/knowledge/8843-runtime-php-docker-prod-dev.md](docs/knowledge/8843-runtime-php-docker-prod-dev.md).
+- **Horizon sul server si riavvia con `docker restart horizon-prod-pap` (dev: `horizon-dev-pap`), mai con `horizon:terminate` da `php-prod-pap`/`php-dev-pap`**: fermerebbe php-fpm e non Horizon (oc:9221).
 - **Non riabilitare mod_php su Apache del server** e non pubblicare porte dei container fuori da `127.0.0.1` (oc:8843).
 - La documentazione del repo è in italiano.
 
@@ -41,6 +42,7 @@ API Laravel 9 (PHP 8.2) di PortAPPorta: calendari di raccolta rifiuti, segnalazi
 | Pulizia PendingAttachment | Prune dei file Trix e sua attivazione reale — oc:8057 | [docs/knowledge/prune-pending-attachment.md](docs/knowledge/prune-pending-attachment.md) |
 | DB di test dedicato | Guard, APP_KEY, throttle, CI — oc:7991 | [docs/knowledge/test-db-dedicato.md](docs/knowledge/test-db-dedicato.md) |
 | Risposta ai ticket via mail | Azione Nova `TicketAnswerViaMail`: rich text, immagini inline, allegati | [docs/knowledge/ticket-answer-via-mail.md](docs/knowledge/ticket-answer-via-mail.md) |
+| Notifiche push programmate | Selezione destinatari, lock anti-duplicato, push:monitor e finestra di recupero — oc:9221 | [docs/knowledge/9221-urgente-problema-notifiche-app.md](docs/knowledge/9221-urgente-problema-notifiche-app.md) |
 
 ## Trappole
 
