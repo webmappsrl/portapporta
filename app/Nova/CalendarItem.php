@@ -7,6 +7,7 @@ use Laravel\Nova\Fields\ID;
 use Illuminate\Http\Request;
 use Laravel\Nova\Fields\Date;
 use Laravel\Nova\Fields\Text;
+use Laravel\Nova\Fields\Heading;
 use NovaAttachMany\AttachMany;
 use Laravel\Nova\Fields\Select;
 use Laravel\Nova\Fields\FormData;
@@ -14,6 +15,7 @@ use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\BelongsToMany;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use App\Nova\Filters\CalendarItemsCalendarFilter;
+use App\Nova\Filters\CalendarItemsTrashTypeFilter;
 use Laravel\Nova\Query\Search\SearchableRelation;
 use App\Nova\Actions\CalendarItemAdvancedReplicateAction;
 
@@ -36,6 +38,14 @@ class CalendarItem extends Resource
     public static $model = \App\Models\CalendarItem::class;
 
     public static $perPageViaRelationship = 20;
+
+    /**
+     * Eager load per la colonna dei TrashType sull'index, anche via HasMany di Calendar (oc:9136).
+     * Sulla Resource e non sul model, per non cambiare la serializzazione dell'API V2.
+     *
+     * @var array
+     */
+    public static $with = ['trashTypes'];
 
     /**
      * The single value that should be used to represent the resource when being displayed.
@@ -78,27 +88,22 @@ class CalendarItem extends Resource
         return [
             ID::make()->sortable(),
             BelongsTo::make(__('Calendar'), 'Calendar', Calendar::class),
-            Text::make(__('Trash Types'), 'Trash Types', function () {
-                if ($this->trashTypes->count() > 0) {
-                    $out = "<ul>\n";
-                    foreach ($this->trashTypes as $item) {
-                        $out .= "  <li>{$item->name}</li>\n";
-                    }
-                    $out .= "</ul>\n";
-                    return $out;
-                }
-                return 'ND';
-            })->asHtml()->onlyOnDetail(),
-            Text::make(__('Trash Types'), 'Trash Types', function () {
-                if ($this->trashTypes->count() > 0) {
-                    $out = "";
-                    foreach ($this->trashTypes as $item) {
-                        $out .= " {$item->name}";
-                    }
-                    return $out;
-                }
-                return 'ND';
-            })->asHtml()->onlyOnForms()->readonly(),
+            // Stessa resa su index, detail view e form (oc:9136). Nel form il Text di Nova ignora
+            // asHtml (Form/TextField.vue usa un <input>): lì serve un Heading, fuori da fill e validazione.
+            tap(
+                Text::make(__('Trash Types'), 'trash_types_badges', fn () => $this->resource->trashTypesBadgesHtml())
+                    ->asHtml()
+                    ->exceptOnForms(),
+                fn (Text $field) => $field->wrapping = true
+            ),
+            // Heading mostra il suo meta «value», non il valore risolto: l'HTML va passato lì.
+            // In creazione l'item non ha ancora TrashType, quindi il Heading compare solo in modifica.
+            Heading::make(__('Trash Types'))
+                ->withMeta(['value' => '<p style="margin-bottom:8px;font-weight:600;">' . e(__('Trash Types')) . '</p>'
+                    . $this->resource->trashTypesBadgesHtml()])
+                ->asHtml()
+                ->onlyOnForms()
+                ->hideWhenCreating(),
             Select::make(__('Day of Week'), 'day_of_week')->options([
                 0 => __('Sun'),
                 1 => __('Mon'),
@@ -147,6 +152,7 @@ class CalendarItem extends Resource
     {
         return [
             new CalendarItemsCalendarFilter(),
+            new CalendarItemsTrashTypeFilter(),
         ];
     }
 
